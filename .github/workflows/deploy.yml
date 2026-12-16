@@ -73,12 +73,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  # Upload and deploy are split into two jobs on purpose. When
+  # deploy-pages runs in the same job right after upload-pages-artifact,
+  # it sometimes looks for the artifact before GitHub lists it and fails
+  # with 'No artifacts named "github-pages" were found' (tracked upstream
+  # in actions/deploy-pages issue 451). A separate job starts later, and
+  # a failed deploy can be re-run on its own without uploading a second
+  # artifact. This is the same two-job layout GitHub's Pages starter
+  # workflows use.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -135,5 +140,13 @@ jobs:
           # and the remaining mitigation that would close this properly.
           retention-days: 1
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
